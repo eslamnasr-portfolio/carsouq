@@ -1,0 +1,18 @@
+# مخرجات البناء
+build/
+*.apk
+*.aab
+out/
+
+# مفاتيح التوقيع (متتحطش في الريبو أبدًا)
+*.keystore
+*.jks
+keystore/
+
+# أدوات وبيئات
+.gradle/
+.idea/
+*.iml
+node_modules/
+.DS_Store
+*.log
