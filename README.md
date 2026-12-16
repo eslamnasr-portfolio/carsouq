@@ -14,9 +14,13 @@
 
 آخر نسخة جاهزة، APK موقّع (٣٧٤ كيلو):
 
-**[تحميل XoCar-1.3.2.apk](https://github.com/eslamnasr-portfolio/carsouq/releases/download/v1.3.2/XoCar-1.3.2.apk)**
+**[تحميل XoCar-1.3.3.apk](https://github.com/eslamnasr-portfolio/carsouq/releases/download/v1.3.3/XoCar-1.3.3.apk)**
 
 من صفحة الإصدارات: [Releases](https://github.com/eslamnasr-portfolio/carsouq/releases)
+
+## جديد في v1.3.3
+
+- المدينة/المنطقة بقت قايمة اختيارات لكل محافظة من الـ٢٧ (أحياء للقاهرة والجيزة والإسكندرية، ومراكز ومدن لباقي المحافظات) مع «أخرى»، في الإعلان والبحث والملف الشخصي.
 
 ## إصلاحات v1.3.2
 
@@ -90,7 +94,7 @@
 bash build.sh
 ```
 
-السكربت بيعمل: تجميع الموارد (aapt2) ← بناء الـAPK ← تجميع الجافا ← تحويلها dex (d8) ← zipalign ← توقيع (apksigner). الناتج `XoCar-1.3.2.apk`.
+السكربت بيعمل: تجميع الموارد (aapt2) ← بناء الـAPK ← تجميع الجافا ← تحويلها dex (d8) ← zipalign ← توقيع (apksigner). الناتج `XoCar-1.3.3.apk`.
 
 > **التوقيع:** مفتاح التوقيع (`*.keystore`) **مش** في الريبو، ومكانه المتوقع `keystore/carsouq.keystore`. لو المفتاح مش موجود، السكربت بيولّد واحد جديد — ولو عملت كده بعد ما تنشر نسخة، أي تحديث جديد مش هيتثبت فوق القديمة. احتفظ بالمفتاح في مكان آمن.
 
