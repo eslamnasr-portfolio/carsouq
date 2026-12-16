@@ -48,7 +48,7 @@
   // ---------------- storage ----------------
   // One JSON blob mirrored to Android SharedPreferences (native) and to
   // localStorage (browser preview). Native storage wins when it has data.
-  var MEM = { extra: [], fav: [], users: [], session: null };
+  var MEM = { extra: [], fav: [], users: [], session: null, deleted: [] };
 
   function loadAll() {
     var raw = null;
@@ -65,6 +65,7 @@
         MEM.fav = Array.isArray(o.fav) ? o.fav : [];
         MEM.users = Array.isArray(o.users) ? o.users : [];
         MEM.session = o.session || null;
+        MEM.deleted = Array.isArray(o.deleted) ? o.deleted : [];
       } catch (e) { /* keep defaults */ }
     }
   }
@@ -75,6 +76,115 @@
     if (window.Android && window.Android.setStore) {
       try { window.Android.setStore(s); } catch (e) {}
     }
+  }
+
+  // ---------------- shared ads (free public store) ----------------
+  // Ads are shared between all Xo Car users through a free key-value store.
+  // Offline first: everything still works from the phone, and a failed push
+  // stays queued until the network comes back.
+  var STORE_URL = 'https://kvdb.io/3XMV6nPq1wRvhkNrn2Lu2s/ads';
+  var MAX_ADS = 300;
+  var SYNC = { busy: false, at: 0, ok: null, pending: false };
+
+  function cleanAd(a) {
+    if (!a || typeof a !== 'object') return null;
+    var id = String(a.id || '').slice(0, 40);
+    if (!id) return null;
+    var phone = String(a.phone || '').replace(/[^0-9]/g, '');
+    if (!/^01[0125][0-9]{8}$/.test(phone)) return null;
+    var price = Number(a.price);
+    if (!(price > 0)) return null;
+    return {
+      id: id,
+      brand: String(a.brand || '').slice(0, 30),
+      model: String(a.model || '').slice(0, 40),
+      year: Number(a.year) || 0,
+      price: price,
+      km: Number(a.km) || 0,
+      gov: String(a.gov || '').slice(0, 30),
+      gear: String(a.gear || '').slice(0, 20),
+      condition: String(a.condition || 'مستعمل').slice(0, 20),
+      phone: phone,
+      desc: String(a.desc || '').slice(0, 600),
+      sellerName: String(a.sellerName || 'صاحب الإعلان').slice(0, 40),
+      ownerId: String(a.ownerId || '').slice(0, 40),
+      hue: Number(a.hue) || 0,
+      at: Number(a.at) || 0,
+      demo: false
+    };
+  }
+
+  function mergeAds(list) {
+    var seen = {}, out = [];
+    var dead = MEM.deleted || [];
+    (list || []).forEach(function (a) {
+      var c = cleanAd(a);
+      if (!c) return;
+      if (dead.indexOf(c.id) !== -1) return;
+      if (seen[c.id]) { if (c.at > seen[c.id].at) seen[c.id] = c; return; }
+      seen[c.id] = c;
+      out.push(c);
+    });
+    out.sort(function (a, b) { return b.at - a.at; });
+    return out.slice(0, MAX_ADS);
+  }
+
+  function localMine() {
+    return (MEM.extra || []).filter(function (c) { return !c.demo; });
+  }
+
+  function pullAds(force, quiet) {
+    if (!window.fetch || SYNC.busy) return;
+    var now = Date.now();
+    if (!force && now - SYNC.at < 60000) return;
+    SYNC.busy = true;
+    SYNC.at = now;
+    fetch(STORE_URL + '?t=' + now, { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (doc) {
+        var remote = (doc && doc.ads) || [];
+        MEM.extra = mergeAds(remote.concat(localMine()));
+        saveAll();
+        SYNC.busy = false;
+        SYNC.ok = true;
+        if (force) toast('الإعلانات اتحدثت');
+        if (force || !quiet) render();
+      })
+      .catch(function () {
+        SYNC.busy = false;
+        SYNC.ok = false;
+        if (force) toast('مفيش نت دلوقتي — بيعرض الإعلانات المحفوظة');
+      });
+  }
+
+  function syncPush(done) {
+    if (!window.fetch) { if (done) done(false); return; }
+    fetch(STORE_URL + '?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : { ads: [] }; })
+      .then(function (doc) {
+        var remote = (doc && doc.ads) || [];
+        var all = mergeAds(remote.concat(localMine()));
+        return fetch(STORE_URL, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ads: all, updatedAt: Date.now() })
+        }).then(function (r) {
+          if (!r.ok) throw new Error('put ' + r.status);
+          SYNC.ok = true;
+          SYNC.pending = false;
+          if (done) done(true);
+        });
+      })
+      .catch(function () {
+        SYNC.pending = true;
+        if (done) done(false);
+      });
+  }
+
+  function pushAd() {
+    syncPush(function (ok) {
+      if (!ok) toast('الإعلان محفوظ على الموبايل — هيتنشر لما النت يرجع');
+    });
   }
 
   function extraCars() { return MEM.extra; }
@@ -185,7 +295,7 @@
   var GOOGLE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.4c-.2 1.3-1 2.4-2.1 3.1v2.6h3.3c1.9-1.8 3-4.4 3-7.4z"/><path fill="#34A853" d="M12 22c2.7 0 4.9-.9 6.6-2.4l-3.3-2.6c-.9.6-2 1-3.3 1-2.6 0-4.7-1.7-5.5-4.1H3.1v2.7C4.8 19.8 8.1 22 12 22z"/><path fill="#FBBC05" d="M6.5 13.9c-.2-.6-.3-1.2-.3-1.9s.1-1.3.3-1.9V7.4H3.1C2.4 8.8 2 10.4 2 12s.4 3.2 1.1 4.6l3.4-2.7z"/><path fill="#EA4335" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9C16.9 2.9 14.7 2 12 2 8.1 2 4.8 4.2 3.1 7.4l3.4 2.7C7.3 7.7 9.4 6 12 6z"/></svg>';
 
   // ---------------- filters state ----------------
-  var F = { q: '', brand: '', gov: '', min: '', max: '', cond: '', sort: 'new' };
+  var F = { q: '', brand: '', gov: 'الشرقية', min: '', max: '', cond: '', sort: 'new' };
   var AUTH_MODE = 'login';
   var AUTH_NEXT = '';
 
@@ -217,6 +327,7 @@
       '<article class="card">' +
         '<a class="card-media" href="#/car/' + c.id + '">' + carArt(c, 'c' + i + c.id) +
           '<span class="tag' + (c.condition === 'زيرو' ? ' zero' : '') + '">' + esc(c.condition) + '</span>' +
+          (c.demo ? '<span class="tag demo">إعلان تجريبي</span>' : '') +
         '</a>' +
         '<div class="card-body">' +
           '<div class="card-top">' +
@@ -239,12 +350,15 @@
     return '<div class="cards">' + list.map(cardHTML).join('') + '</div>';
   }
 
+  var PIN_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>';
+
   function emptyHTML(t, s) {
     return '<div class="empty">' + EMPTY_ICON + '<b>' + esc(t) + '</b><span>' + esc(s) + '</span></div>';
   }
 
   function homeView() {
-    var latest = allCars().slice().sort(function (a, b) { return b.at - a.at; }).slice(0, 6);
+    var pool = allCars().filter(function (c) { return !F.gov || c.gov === F.gov; });
+    var latest = pool.slice().sort(function (a, b) { return b.at - a.at; }).slice(0, 8);
     var chips = BRANDS.slice(0, 9).map(function (b) {
       return '<button class="chip' + (F.brand === b ? ' on' : '') + '" data-act="brand" data-brand="' + esc(b) + '">' + esc(b) + '</button>';
     }).join('');
@@ -263,8 +377,12 @@
       '</div>' +
       hello +
       '<div class="chips">' + chips + '</div>' +
-      '<div class="section-head"><h2>أحدث الإعلانات</h2><span>' + fmt(allCars().length) + ' عربية</span></div>' +
-      cardsHTML(latest) +
+      '<div class="locbar"><span>' + PIN_ICON + (F.gov ? ' عربيات <b>' + esc(F.gov) + '</b>' : ' <b>كل المحافظات</b>') + '</span>' +
+        '<button class="linkbtn" data-act="allgov">' + (F.gov ? 'كل المحافظات' : 'الشرقية بس') + '</button></div>' +
+      '<div class="section-head"><h2>أحدث الإعلانات' + (F.gov ? ' في ' + esc(F.gov) : '') + '</h2>' +
+        '<span>' + fmt(pool.length) + ' عربية · <button class="linkbtn" data-act="refresh">تحديث</button></span></div>' +
+      (latest.length ? cardsHTML(latest) : emptyHTML('مفيش إعلانات في ' + (F.gov || 'المحافظات'), 'جرّب كل المحافظات أو انشر أول إعلان')) +
+      '<div class="note">الإعلانات مشتركة بين كل مستخدمي Xo Car — أي إعلان تنشره بيظهر لباقي الناس على أجهزتهم. التصفح والبحث من غير تسجيل، والحساب مطلوب بس وقت النشر.</div>' +
       '<div class="actions" style="margin-top:14px"><a class="btn ghost" href="#/search" style="text-align:center">شوف كل الإعلانات</a></div>';
   }
 
@@ -379,7 +497,7 @@
         '</div>' +
         '<div class="grid2">' +
           fieldHTML('aprice', 'السعر (جنيه)', '<input id="aprice" type="number" inputmode="numeric" placeholder="650000">', 'أقل سعر مسموح 50,000 جنيه') +
-          selectHTML('agov', 'المحافظة', GOVS, '', 'اختار المحافظة', 'اختار المحافظة') +
+          selectHTML('agov', 'المحافظة', GOVS, 'الشرقية', 'اختار المحافظة', 'اختار المحافظة') +
         '</div>' +
         '<div class="grid2">' +
           selectHTML('agear', 'الفتيس', GEARS, '', 'اختار', 'اختار الفتيس') +
@@ -389,7 +507,7 @@
         fieldHTML('adesc', 'وصف (اختياري)', '<textarea id="adesc" placeholder="اكتب حالة العربية، الصيانة، وأي حاجة مهمة"></textarea>', '') +
         '<div class="actions"><button class="btn accent" type="submit">انشر الإعلان</button></div>' +
       '</form>' +
-      '<div class="note">الإعلان بيتحفظ على الموبايل وبيفضل موجود بعد ما تقفل التطبيق. مفيش إنترنت مطلوب.</div>';
+      '<div class="note">الإعلان بيظهر لكل مستخدمي Xo Car على التطبيق، وبيتحفظ على الموبايل كمان. رقمك هيظهر للناس عشان يقدروا يتصلوا بيك.</div>';
   }
 
   function favView() {
@@ -489,6 +607,7 @@
     list.unshift(c);
     MEM.extra = list;
     saveAll();
+    pushAd();
     toast('الإعلان اتنشر');
     location.hash = '#/car/' + c.id;
   }
@@ -617,8 +736,13 @@
       location.hash = '#/search';
       if (location.hash === '#/search') render();
     } else if (act === 'reset') {
-      F = { q: '', brand: '', gov: '', min: '', max: '', cond: '', sort: 'new' };
+      F = { q: '', brand: '', gov: 'الشرقية', min: '', max: '', cond: '', sort: 'new' };
       render();
+    } else if (act === 'allgov') {
+      F.gov = F.gov ? '' : 'الشرقية';
+      render();
+    } else if (act === 'refresh') {
+      pullAds(true);
     } else if (act === 'back') {
       if (!window.appBack()) location.hash = '#/home';
     } else if (act === 'wa') {
@@ -638,8 +762,11 @@
       var id = el.getAttribute('data-id');
       var rest = extraCars().filter(function (x) { return x.id !== id; });
       MEM.extra = rest;
+      MEM.deleted = (MEM.deleted || []).concat([id]).slice(-200);
       saveAll();
-      toast('الإعلان اتشال');
+      syncPush(function (ok) {
+        toast(ok ? 'الإعلان اتشال من التطبيق' : 'الإعلان اتشال من الموبايل — هيتمسح من التطبيق لما النت يرجع');
+      });
       location.hash = '#/account';
       if (location.hash === '#/account') render();
     } else if (act === 'authmode') {
@@ -679,8 +806,19 @@
 
   window.addEventListener('hashchange', navigate);
 
+  function hideSplash() {
+    var sp = document.getElementById('splash');
+    if (!sp) return;
+    setTimeout(function () { sp.className = 'hide'; }, 850);
+    setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 1500);
+  }
+
   loadAll();
   if (!location.hash) location.hash = '#/home';
   else navigate();
   updateFavCount();
+  hideSplash();
+  pullAds(false, true);
+  setInterval(function () { if (!document.hidden) pullAds(false, true); }, 300000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pullAds(false, true); });
 })();
