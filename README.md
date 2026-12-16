@@ -14,9 +14,14 @@
 
 آخر نسخة جاهزة، APK موقّع (٣٧٤ كيلو):
 
-**[تحميل XoCar-1.3.1.apk](https://github.com/eslamnasr-portfolio/carsouq/releases/download/v1.3.1/XoCar-1.3.1.apk)**
+**[تحميل XoCar-1.3.2.apk](https://github.com/eslamnasr-portfolio/carsouq/releases/download/v1.3.2/XoCar-1.3.2.apk)**
 
 من صفحة الإصدارات: [Releases](https://github.com/eslamnasr-portfolio/carsouq/releases)
+
+## إصلاحات v1.3.2
+
+- شاشة «ظبط صورتك»: تسحب الصورة وتكبّرها بالشريط جوه إطار مربع قبل الحفظ، والقص بيبدأ من أعلى الصورة عشان الوش يبان.
+- منتقي الصور بقى من أندرويد مباشرة بدل حقل الملف في الـWebView: مفيش أي تنزيل ملف، والإلغاء بيرجعك من غير صورة.
 
 ## إصلاحات v1.3.1
 
@@ -85,7 +90,7 @@
 bash build.sh
 ```
 
-السكربت بيعمل: تجميع الموارد (aapt2) ← بناء الـAPK ← تجميع الجافا ← تحويلها dex (d8) ← zipalign ← توقيع (apksigner). الناتج `XoCar-1.3.1.apk`.
+السكربت بيعمل: تجميع الموارد (aapt2) ← بناء الـAPK ← تجميع الجافا ← تحويلها dex (d8) ← zipalign ← توقيع (apksigner). الناتج `XoCar-1.3.2.apk`.
 
 > **التوقيع:** مفتاح التوقيع (`*.keystore`) **مش** في الريبو، ومكانه المتوقع `keystore/carsouq.keystore`. لو المفتاح مش موجود، السكربت بيولّد واحد جديد — ولو عملت كده بعد ما تنشر نسخة، أي تحديث جديد مش هيتثبت فوق القديمة. احتفظ بالمفتاح في مكان آمن.
 
