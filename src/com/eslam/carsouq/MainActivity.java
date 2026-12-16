@@ -10,12 +10,28 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+/**
+ * Xo Car — a WebView shell for the local app in assets/.
+ *
+ * The page is served from a virtual https origin instead of file:// so that
+ * normal cross-origin rules apply: the app can talk to the shared-ads store
+ * over HTTPS without opening up universal file access.
+ */
 public class MainActivity extends Activity {
+
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String START_URL = "https://" + HOST + "/assets/index.html";
 
     private WebView web;
     private SharedPreferences prefs;
@@ -38,16 +54,63 @@ public class MainActivity extends Activity {
         s.setBuiltInZoomControls(false);
         s.setTextZoom(100);
         s.setDefaultTextEncodingName("UTF-8");
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
 
         web.addJavascriptInterface(new Bridge(), "Android");
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return serveAsset(request == null ? null : request.getUrl());
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+                return serveAsset(Uri.parse(url));
+            }
+        });
         web.setWebChromeClient(new WebChromeClient());
 
         setContentView(web, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        web.loadUrl("file:///android_asset/index.html");
+        web.loadUrl(START_URL);
+    }
+
+    private WebResourceResponse serveAsset(Uri uri) {
+        if (uri == null || !HOST.equals(uri.getHost())) return null;
+        String path = uri.getPath();
+        if (path == null) return null;
+        if (path.startsWith("/assets/")) path = path.substring(8);
+        if (path.startsWith("/")) path = path.substring(1);
+        if (path.length() == 0) path = "index.html";
+        if (path.contains("..")) return null;
+        try {
+            InputStream in = getAssets().open(path);
+            String mime = mimeOf(path);
+            String enc = mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json")
+                    ? "utf-8" : null;
+            return new WebResourceResponse(mime, enc, in);
+        } catch (IOException e) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null,
+                    new ByteArrayInputStream(new byte[0]));
+        }
+    }
+
+    private static String mimeOf(String p) {
+        String s = p.toLowerCase();
+        if (s.endsWith(".html") || s.endsWith(".htm")) return "text/html";
+        if (s.endsWith(".css")) return "text/css";
+        if (s.endsWith(".js")) return "application/javascript";
+        if (s.endsWith(".json")) return "application/json";
+        if (s.endsWith(".png")) return "image/png";
+        if (s.endsWith(".jpg") || s.endsWith(".jpeg")) return "image/jpeg";
+        if (s.endsWith(".svg")) return "image/svg+xml";
+        if (s.endsWith(".ttf")) return "font/ttf";
+        if (s.endsWith(".woff")) return "font/woff";
+        if (s.endsWith(".woff2")) return "font/woff2";
+        return "application/octet-stream";
     }
 
     public class Bridge {
