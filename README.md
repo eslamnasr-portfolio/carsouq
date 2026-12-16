@@ -14,9 +14,20 @@
 
 آخر نسخة جاهزة، APK موقّع (٤٧٥ كيلو):
 
-**[تحميل XoCar-1.3.9.apk](https://github.com/eslamnasr-portfolio/carsouq/releases/download/v1.3.9/XoCar-1.3.9.apk)**
+**[تحميل XoCar-1.5.0.apk](https://github.com/eslamnasr-portfolio/carsouq/releases/download/v1.5.0/XoCar-1.5.0.apk)**
 
 من صفحة الإصدارات: [Releases](https://github.com/eslamnasr-portfolio/carsouq/releases)
+
+## جديد في v1.5.0
+
+- فلاتر في شاشة البحث: السعر (من/إلى)، سنة الصنع (من/إلى)، وترتيب: الأحدث / الأرخص / الأغلى. النتايج بتتحدث وانت بتكتب، والزرار بيوضّح عدد الفلاتر النشطة.
+- شيل «غير موثّق» من جانب رقم الموبايل في الملف الشخصي.
+
+## جديد في v1.4.0
+
+- `<queries>` في AndroidManifest لـ GET_CONTENT/PICK/OPEN_DOCUMENT/IMAGE_CAPTURE: اختيار الصورة والكاميرا بقوا شغالين على أندرويد ١١+.
+- مسار اختيار الصورة: GET_CONTENT ثم OPEN_DOCUMENT ثم PICK، مع FLAG_GRANT_READ_URI_PERMISSION، وأي فشل بيتكتب بسببه على الشاشة.
+- كل الهيدرز بتستخدم نفس الأيقونة الكحلية.
 
 ## جديد في v1.3.9
 
@@ -113,7 +124,7 @@
 bash build.sh
 ```
 
-السكربت بيعمل: تجميع الموارد (aapt2) ← بناء الـAPK ← تجميع الجافا ← تحويلها dex (d8) ← zipalign ← توقيع (apksigner). الناتج `XoCar-1.3.9.apk`.
+السكربت بيعمل: تجميع الموارد (aapt2) ← بناء الـAPK ← تجميع الجافا ← تحويلها dex (d8) ← zipalign ← توقيع (apksigner). الناتج `XoCar-1.5.0.apk`.
 
 > **التوقيع:** مفتاح التوقيع (`*.keystore`) **مش** في الريبو، ومكانه المتوقع `keystore/carsouq.keystore`. لو المفتاح مش موجود، السكربت بيولّد واحد جديد — ولو عملت كده بعد ما تنشر نسخة، أي تحديث جديد مش هيتثبت فوق القديمة. احتفظ بالمفتاح في مكان آمن.
 
