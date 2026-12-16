@@ -10,7 +10,7 @@ export PATH
 SDK=/tmp/bt/android-14
 AJAR=/tmp/plat/android-34/android.jar
 PROJ=/downloads/carsouq-android
-OUT=/downloads/Sooq-Al-Arabeyat-1.0.apk
+OUT=/downloads/XoCar-1.1.apk
 KS=$PROJ/keystore/carsouq.keystore
 KSPASS=carsouq2026sign
 ALIAS=carsouq
@@ -31,8 +31,8 @@ echo "== 2. link resources + assets =="
   --java build/gen \
   --min-sdk-version 21 \
   --target-sdk-version 34 \
-  --version-code 1 \
-  --version-name 1.0 \
+  --version-code 2 \
+  --version-name 1.1 \
   build/compiled/res.zip
 
 echo "== 3. compile java =="
